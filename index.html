@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-900 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Interactivo de Cuenta Remunerada</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glow-green {
+            box-shadow: 0 0 20px -5px rgba(34, 197, 94, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-brand-500 selection:text-white">
+
+    <header class="border-b border-slate-800 glass-panel sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 bg-brand-500/10 text-brand-400 rounded-xl border border-brand-500/20">
+                    <i class="fa-solid me-0 fa-piggy-bank text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                        Simulador de Cuenta Remunerada
+                        <span class="text-xs bg-brand-500/20 text-brand-400 px-2 py-0.5 rounded-full border border-brand-500/30 font-medium">Interés Diario</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Devengo diario con liquidación y abono a fin de mes</p>
+                </div>
+            </div>
+
+            <!-- Fast simulation status ticker -->
+            <div id="liveStatusBadge" class="hidden sm:flex items-center gap-3 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700/60 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500"></span>
+                    </span>
+                    <span class="text-slate-300 font-medium">Modo Simulación:</span>
+                </div>
+                <span id="headerSpeedText" class="text-brand-400 font-mono font-semibold">1 Día / sec</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 space-y-8">
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- CONTROLS FORM (Left Sidebar / 4 columns) -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="glass-panel p-6 rounded-2xl space-y-5 shadow-xl">
+                    <h2 class="text-lg font-semibold text-white flex items-center gap-2 border-b border-slate-700/60 pb-3">
+                        <i class="fa-solid fa-sliders text-brand-400"></i>
+                        Parámetros de la Cuenta
+                    </h2>
+
+                    <!-- Initial Capital Input -->
+                    <div class="space-y-2">
+                        <label for="initialBalance" class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex justify-between">
+                            <span>Cantidad Inicial</span>
+                            <span class="text-brand-400 font-bold" id="initialBalanceVal">10.000 €</span>
+                        </label>
+                        <div class="relative rounded-xl shadow-sm">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                <span class="text-slate-400 font-medium">€</span>
+                            </div>
+                            <input type="number" id="initialBalance" value="10000" min="1" step="500" 
+                                class="block w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-8 pr-4 py-2.5 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition text-sm">
+                        </div>
+                    </div>
+
+                    <!-- APR / Interest Rate Input -->
+                    <div class="space-y-2">
+                        <label for="aprInput" class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex justify-between">
+                            <span>Interés Anual (TIN)</span>
+                            <span class="text-brand-400 font-bold" id="aprVal">2,25 %</span>
+                        </label>
+                        <div class="relative rounded-xl shadow-sm">
+                            <input type="number" id="aprInput" value="2.25" min="0.1" max="20" step="0.05"
+                                class="block w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-4 pr-8 py-2.5 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition text-sm">
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <span class="text-slate-400 font-medium">%</span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Calculado día a día sobre el saldo diario acumulado.</p>
+                    </div>
+
+                    <!-- Monthly Contribution (Optional feature for realism) -->
+                    <div class="space-y-2">
+                        <label for="monthlyContribution" class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex justify-between">
+                            <span>Aportación Mensual (Opcional)</span>
+                            <span class="text-slate-400 font-bold" id="contributionVal">0 €</span>
+                        </label>
+                        <div class="relative rounded-xl shadow-sm">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                <span class="text-slate-400 font-medium">€</span>
+                            </div>
+                            <input type="number" id="monthlyContribution" value="0" min="0" step="50"
+                                class="block w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-8 pr-4 py-2.5 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition text-sm">
+                        </div>
+                    </div>
+
+                    <!-- Start Month and Year Selection -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <label for="startMonth" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Mes Inicio</label>
+                            <select id="startMonth" class="block w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition text-xs">
+                                <option value="0">Enero</option>
+                                <option value="1">Febrero</option>
+                                <option value="2">Marzo</option>
+                                <option value="3">Abril</option>
+                                <option value="4">Mayo</option>
+                                <option value="5">Junio</option>
+                                <option value="6">Julio</option>
+                                <option value="7">Agosto</option>
+                                <option value="8">Septiembre</option>
+                                <option value="9">Octubre</option>
+                                <option value="10">Noviembre</option>
+                                <option value="11">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="startYear" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Año Inicio</label>
+                            <input type="number" id="startYear" value="2026" min="2024" max="2035"
+                                class="block w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition text-xs">
+                        </div>
+                    </div>
+
+                    <!-- Duration / Horizon Slider -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+                            <span>Duración / Tiempo</span>
+                            <span class="text-brand-400 font-bold" id="durationVal">12 Meses (1 año)</span>
+                        </div>
+                        <input type="range" id="durationMonths" min="1" max="60" value="12" step="1"
+                            class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-brand-500">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>1 Mes</span>
+                            <span>2.5 Años</span>
+                            <span>5 Años</span>
+                        </div>
+                    </div>
+
+                    <!-- Tax retention toggle (Spanish IRPF 19%) -->
+                    <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-300 block">Retención Fiscal (IRPF 19%)</span>
+                            <span class="text-[11px] text-slate-400">Aplica impuestos sobre intereses liquidados</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="taxToggle" class="sr-only peer" checked>
+                            <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div>
+                        </label>
+                    </div>
+
+                    <!-- Playback controls -->
+                    <div class="pt-3 flex gap-2">
+                        <button id="btnPlayPause" class="flex-1 bg-brand-600 hover:bg-brand-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow border border-brand-500/30 flex items-center justify-center gap-2 transition text-sm">
+                            <i class="fa-solid fa-play text-xs" id="playIcon"></i>
+                            <span id="playBtnText">Simulación en Tiempo Real</span>
+                        </button>
+                        <button id="btnReset" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 px-3 rounded-xl border border-slate-700 transition text-sm">
+                            <i class="fa-solid fa-rotate-left"></i>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- DISPLAY DASHBOARD (Right Column / 8 columns) -->
+            <div class="lg:col-span-8 space-y-6">
+
+                <!-- 4 KPI Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Card 1: Saldo Final -->
+                    <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group">
+                        <div class="absolute -right-2 -bottom-2 opacity-10 text-slate-400 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-vault text-6xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Saldo Final Total</span>
+                        <div id="kpiFinalBalance" class="text-2xl font-extrabold text-white mt-1 font-mono">10.227,33 €</div>
+                        <span class="text-[11px] text-brand-400 font-medium flex items-center gap-1 mt-1" id="kpiBalanceGrowth">
+                            <i class="fa-solid fa-arrow-trend-up"></i> +2.27% total
+                        </span>
+                    </div>
+
+                    <!-- Card 2: Intereses Brutos -->
+                    <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group">
+                        <div class="absolute -right-2 -bottom-2 opacity-10 text-brand-400 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-coins text-6xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Intereses Brutos</span>
+                        <div id="kpiGrossInterest" class="text-2xl font-extrabold text-brand-400 mt-1 font-mono">227,33 €</div>
+                        <span class="text-[11px] text-slate-400 mt-1 block">Generado día a día</span>
+                    </div>
+
+                    <!-- Card 3: Impuestos / Retención -->
+                    <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group">
+                        <div class="absolute -right-2 -bottom-2 opacity-10 text-amber-500 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-building-columns text-6xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Retención (19%)</span>
+                        <div id="kpiTaxesPaid" class="text-2xl font-extrabold text-amber-400 mt-1 font-mono">43,19 €</div>
+                        <span class="text-[11px] text-slate-400 mt-1 block" id="kpiTaxSubtext">Ingresado a Hacienda</span>
+                    </div>
+
+                    <!-- Card 4: Interés Neto -->
+                    <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group border-brand-500/30 glow-green">
+                        <div class="absolute -right-2 -bottom-2 opacity-10 text-emerald-400 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-wallet text-6xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Interés Neto Limpio</span>
+                        <div id="kpiNetInterest" class="text-2xl font-extrabold text-emerald-300 mt-1 font-mono">184,14 €</div>
+                        <span class="text-[11px] text-slate-300 mt-1 block">Ganancia real recibida</span>
+                    </div>
+                </div>
+
+                <!-- Live Daily Accrual Widget (Highlights how daily interest is calculated vs monthly paid) -->
+                <div class="glass-panel p-5 rounded-2xl border-l-4 border-l-brand-500 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="space-y-1 text-center md:text-left">
+                        <div class="flex items-center justify-center md:justify-start gap-2">
+                            <i class="fa-solid fa-calendar-day text-brand-400"></i>
+                            <span class="text-sm font-semibold text-white">Estado Actual de Simulación:</span>
+                            <span id="currentSimDate" class="text-sm font-bold text-brand-300 font-mono">15/01/2026</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Interés diario devengado hoy: <strong id="todayDailyInterest" class="text-slate-200 font-mono">0.62 €/día</strong>.
+                            Acumulado mes en curso (pendiente abonar): <strong id="monthAccruedInterest" class="text-brand-400 font-mono">9.24 €</strong>
+                        </p>
+                    </div>
+
+                    <!-- Visual Progress Bar to Next Monthly Payout -->
+                    <div class="w-full md:w-64 space-y-1.5">
+                        <div class="flex justify-between text-[11px] text-slate-400">
+                            <span>Progreso del Mes</span>
+                            <span id="payoutCountdownText" class="text-brand-400 font-semibold">Día 15 de 31</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
+                            <div id="monthProgressBar" class="bg-gradient-to-r from-brand-600 to-brand-400 h-full rounded-full transition-all duration-200" style="width: 48%;"></div>
+                        </div>
+                        <div class="text-[10px] text-slate-500 text-right">Próximo depósito: Fin de mes</div>
+                    </div>
+                </div>
+
+                <!-- Main Chart & Data Display Area -->
+                <div class="glass-panel p-6 rounded-2xl space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-700/60 pb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-brand-400"></i>
+                                Crecimiento del Capital e Intereses
+                            </h3>
+                            <p class="text-xs text-slate-400">Evolución diaria con ingresos mensuales compounding</p>
+                        </div>
+                        
+                        <!-- Tabs switch -->
+                        <div class="flex bg-slate-900/80 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+                            <button id="tabChart" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white shadow transition">Gráfico</button>
+                            <button id="tabMonthlyTable" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Detalle Mensual</button>
+                            <button id="tabDailyTable" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Detalle Diario</button>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 1: CHART -->
+                    <div id="viewChart" class="relative w-full h-80 pt-2">
+                        <canvas id="growthChart"></canvas>
+                    </div>
+
+                    <!-- VIEW 2: MONTHLY TABLE (Hidden by default) -->
+                    <div id="viewMonthlyTable" class="hidden overflow-x-auto max-h-80 text-xs">
+                        <table class="w-full text-left text-slate-300">
+                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-800">
+                                <tr>
+                                    <th class="p-3">Mes / Año</th>
+                                    <th class="p-3">Días</th>
+                                    <th class="p-3">Saldo Inicial</th>
+                                    <th class="p-3 text-brand-400">Int. Bruto Mes</th>
+                                    <th class="p-3 text-amber-400">Retención</th>
+                                    <th class="p-3 text-emerald-400">Abonado Neto</th>
+                                    <th class="p-3 text-right">Saldo Final</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthlyTableBody" class="divide-y divide-slate-800 font-mono">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- VIEW 3: DAILY TABLE (Hidden by default) -->
+                    <div id="viewDailyTable" class="hidden overflow-x-auto max-h-80 text-xs">
+                        <table class="w-full text-left text-slate-300">
+                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-800">
+                                <tr>
+                                    <th class="p-3">Fecha</th>
+                                    <th class="p-3">Saldo del Día</th>
+                                    <th class="p-3 text-brand-400">Interés Diario Devengado</th>
+                                    <th class="p-3 text-cyan-400">Acumulado Mes</th>
+                                    <th class="p-3 text-emerald-400">Evento</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dailyTableBody" class="divide-y divide-slate-800 font-mono">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+
+                <!-- Explanation / Pedagogical Banner -->
+                <div class="glass-panel p-5 rounded-2xl bg-slate-800/40 border border-slate-700/50 space-y-2">
+                    <h4 class="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-sky-400"></i>
+                        ¿Cómo funciona exactamente el cálculo de este interés?
+                    </h4>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Cada día, el banco toma el saldo de tu cuenta y calcula el interés diario aplicando la fórmula:
+                        <code class="bg-slate-900 text-brand-300 px-1.5 py-0.5 rounded border border-slate-700 font-mono">Interés Diario = Saldo × (TIN ÷ Días del año)</code>.
+                        Este importe <strong>no se suma de inmediato a tu saldo usable</strong>, sino que se acumula en un saldo devengado. 
+                        El último día del mes, todo lo acumulado se liquida (aplicando la retención fiscal si corresponde) y se <strong>deposita como un pago único</strong> en tu cuenta. A partir del día 1 del siguiente mes, los nuevos intereses diarios se calculan sobre el nuevo saldo aumentado (interés compuesto).
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
+        <p>Simulador financiero educativo. Los días por año se calculan a 365 días (o 366 en años bisiestos).</p>
+    </footer>
+
+    <script>
+        // --- DATA STATE & CONFIGURATION ---
+        const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        let simulationData = {
+            dailyLogs: [],
+            monthlyLogs: [],
+            summary: {
+                initialBalance: 10000,
+                finalBalance: 0,
+                grossInterest: 0,
+                netInterest: 0,
+                taxesPaid: 0
+            }
+        };
+
+        // Animation / Playback state
+        let isPlaying = false;
+        let animationInterval = null;
+        let currentDayIndex = 0;
+        let chartInstance = null;
+
+        // UI Element References
+        const inputInitialBalance = document.getElementById('initialBalance');
+        const inputApr = document.getElementById('aprInput');
+        const inputContribution = document.getElementById('monthlyContribution');
+        const inputStartMonth = document.getElementById('startMonth');
+        const inputStartYear = document.getElementById('startYear');
+        const inputDuration = document.getElementById('durationMonths');
+        const inputTaxToggle = document.getElementById('taxToggle');
+
+        // Form Value Displays
+        const valInitialBalance = document.getElementById('initialBalanceVal');
+        const valApr = document.getElementById('aprVal');
+        const valContribution = document.getElementById('contributionVal');
+        const valDuration = document.getElementById('durationVal');
+
+        // KPI Displays
+        const kpiFinalBalance = document.getElementById('kpiFinalBalance');
+        const kpiGrossInterest = document.getElementById('kpiGrossInterest');
+        const kpiTaxesPaid = document.getElementById('kpiTaxesPaid');
+        const kpiNetInterest = document.getElementById('kpiNetInterest');
+        const kpiBalanceGrowth = document.getElementById('kpiBalanceGrowth');
+
+        // Live Ticker Displays
+        const currentSimDate = document.getElementById('currentSimDate');
+        const todayDailyInterest = document.getElementById('todayDailyInterest');
+        const monthAccruedInterest = document.getElementById('monthAccruedInterest');
+        const payoutCountdownText = document.getElementById('payoutCountdownText');
+        const monthProgressBar = document.getElementById('monthProgressBar');
+
+        // Playback Buttons
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const btnReset = document.getElementById('btnReset');
+        const playIcon = document.getElementById('playIcon');
+        const playBtnText = document.getElementById('playBtnText');
+
+        // Tabs
+        const tabChart = document.getElementById('tabChart');
+        const tabMonthlyTable = document.getElementById('tabMonthlyTable');
+        const tabDailyTable = document.getElementById('tabDailyTable');
+        const viewChart = document.getElementById('viewChart');
+        const viewMonthlyTable = document.getElementById('viewMonthlyTable');
+        const viewDailyTable = document.getElementById('viewDailyTable');
+
+        // Helper: Format Currency EUR
+        function formatEUR(val) {
+            return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(val);
+        }
+
+        // Helper: Format Date string
+        function formatDate(date) {
+            const d = String(date.getDate()).padStart(2, '0');
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const y = date.getFullYear();
+            return `${d}/${m}/${y}`;
+        }
+
+        // Helper: Is Leap Year
+        function isLeapYear(year) {
+            return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        }
+
+        /**
+         * Core Financial Engine
+         * Calculates day-by-day interest accrual and monthly payout deposit.
+         */
+        function calculateFullSimulation() {
+            const initialBalance = parseFloat(inputInitialBalance.value) || 0;
+            const apr = (parseFloat(inputApr.value) || 0) / 100; // e.g. 0.0225
+            const monthlyContribution = parseFloat(inputContribution.value) || 0;
+            const startMonthIndex = parseInt(inputStartMonth.value);
+            const startYearVal = parseInt(inputStartYear.value);
+            const durationInMonths = parseInt(inputDuration.value);
+            const applyTax = inputTaxToggle.checked;
+            const taxRate = applyTax ? 0.19 : 0.0;
+
+            let currentBalance = initialBalance;
+            let totalGrossInterest = 0;
+            let totalNetInterest = 0;
+            let totalTaxesPaid = 0;
+
+            const dailyLogs = [];
+            const monthlyLogs = [];
+
+            let currentDate = new Date(startYearVal, startMonthIndex, 1);
+
+            for (let m = 0; m < durationInMonths; m++) {
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const daysInYear = isLeapYear(year) ? 366 : 365;
+                const dailyRate = apr / daysInYear;
+
+                let monthStartBalance = currentBalance;
+                let monthGrossInterestAccrued = 0;
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const todayDate = new Date(year, month, day);
+
+                    // Daily interest calculated on current start-of-day balance
+                    const dailyInterest = currentBalance * dailyRate;
+                    monthGrossInterestAccrued += dailyInterest;
+
+                    const isLastDay = (day === daysInMonth);
+                    let eventDescription = "Devengo diario";
+                    let monthDepositNet = 0;
+
+                    // End of month payout execution
+                    if (isLastDay) {
+                        const monthTaxAmount = monthGrossInterestAccrued * taxRate;
+                        monthDepositNet = monthGrossInterestAccrued - monthTaxAmount;
+
+                        totalGrossInterest += monthGrossInterestAccrued;
+                        totalTaxesPaid += monthTaxAmount;
+                        totalNetInterest += monthDepositNet;
+
+                        // Deposit net interest into balance (compounding)
+                        currentBalance += monthDepositNet;
+
+                        // Add monthly recurring contribution if set
+                        if (monthlyContribution > 0) {
+                            currentBalance += monthlyContribution;
+                            eventDescription = `Abono de Intereses (${formatEUR(monthDepositNet)}) + Aportación (${formatEUR(monthlyContribution)})`;
+                        } else {
+                            eventDescription = `Abono Intereses Fin de Mes (+${formatEUR(monthDepositNet)})`;
+                        }
+
+                        // Store Monthly Summary Log
+                        monthlyLogs.push({
+                            monthLabel: `${MONTH_NAMES[month]} ${year}`,
+                            days: daysInMonth,
+                            startBalance: monthStartBalance,
+                            grossInterest: monthGrossInterestAccrued,
+                            taxPaid: monthTaxAmount,
+                            netInterest: monthDepositNet,
+                            endBalance: currentBalance
+                        });
+                    }
+
+                    // Store Daily Log Point
+                    dailyLogs.push({
+                        date: new Date(todayDate),
+                        formattedDate: formatDate(todayDate),
+                        dayNum: day,
+                        daysInMonth: daysInMonth,
+                        balance: currentBalance, // balance after any end-of-day deposit
+                        dailyInterest: dailyInterest,
+                        accruedInMonth: monthGrossInterestAccrued,
+                        event: eventDescription,
+                        isLastDay: isLastDay
+                    });
+                }
+
+                // Advance date to next month for loop
+                currentDate.setMonth(currentDate.getMonth() + 1);
+            }
+
+            simulationData = {
+                dailyLogs: dailyLogs,
+                monthlyLogs: monthlyLogs,
+                summary: {
+                    initialBalance: initialBalance,
+                    finalBalance: currentBalance,
+                    grossInterest: totalGrossInterest,
+                    netInterest: totalNetInterest,
+                    taxesPaid: totalTaxesPaid
+                }
+            };
+
+            updateKPIDisplays();
+            updateTables();
+            renderChart();
+            
+            // Set slider / preview to the last day by default if not playing
+            if (!isPlaying) {
+                currentDayIndex = dailyLogs.length - 1;
+                updateTickerView(currentDayIndex);
+            }
+        }
+
+        function updateKPIDisplays() {
+            const s = simulationData.summary;
+            kpiFinalBalance.textContent = formatEUR(s.finalBalance);
+            kpiGrossInterest.textContent = formatEUR(s.grossInterest);
+            kpiTaxesPaid.textContent = formatEUR(s.taxesPaid);
+            kpiNetInterest.textContent = formatEUR(s.netInterest);
+
+            const growthPct = ((s.finalBalance - s.initialBalance) / s.initialBalance * 100).toFixed(2);
+            kpiBalanceGrowth.innerHTML = `<i class="fa-solid fa-arrow-trend-up"></i> +${growthPct}% rendimiento total`;
+
+            if (!inputTaxToggle.checked) {
+                kpiTaxesPaid.textContent = "0,00 €";
+                kpiTaxSubtext.textContent = "Sin retención aplicada";
+            } else {
+                kpiTaxSubtext.textContent = "Ingresado a Hacienda (19%)";
+            }
+        }
+
+        function updateTickerView(dayIdx) {
+            if (!simulationData.dailyLogs.length) return;
+
+            const log = simulationData.dailyLogs[dayIdx];
+            currentSimDate.textContent = log.formattedDate;
+            todayDailyInterest.textContent = `${log.dailyInterest.toFixed(2)} €/día`;
+            monthAccruedInterest.textContent = formatEUR(log.accruedInMonth);
+
+            payoutCountdownText.textContent = `Día ${log.dayNum} de ${log.daysInMonth}`;
+            const pct = (log.dayNum / log.daysInMonth) * 100;
+            monthProgressBar.style.width = `${pct}%`;
+        }
+
+        function updateTables() {
+            // Render Monthly Table
+            const mBody = document.getElementById('monthlyTableBody');
+            mBody.innerHTML = simulationData.monthlyLogs.map(m => `
+                <tr class="hover:bg-slate-800/50 transition border-b border-slate-800/60">
+                    <td class="p-3 font-semibold text-white">${m.monthLabel}</td>
+                    <td class="p-3 text-slate-400">${m.days} d</td>
+                    <td class="p-3">${formatEUR(m.startBalance)}</td>
+                    <td class="p-3 text-brand-400 font-bold">+${formatEUR(m.grossInterest)}</td>
+                    <td class="p-3 text-amber-400">-${formatEUR(m.taxPaid)}</td>
+                    <td class="p-3 text-emerald-400 font-bold">+${formatEUR(m.netInterest)}</td>
+                    <td class="p-3 text-right text-white font-bold">${formatEUR(m.endBalance)}</td>
+                </tr>
+            `).join('');
+
+            // Render Daily Table (Sample or full depending on performance, standard duration works fine)
+            const dBody = document.getElementById('dailyTableBody');
+            dBody.innerHTML = simulationData.dailyLogs.map(d => `
+                <tr class="hover:bg-slate-800/50 transition border-b border-slate-800/60 ${d.isLastDay ? 'bg-brand-950/30' : ''}">
+                    <td class="p-3 font-medium ${d.isLastDay ? 'text-brand-300 font-bold' : 'text-slate-300'}">${d.formattedDate}</td>
+                    <td class="p-3">${formatEUR(d.balance)}</td>
+                    <td class="p-3 text-brand-400">+${d.dailyInterest.toFixed(3)} €</td>
+                    <td class="p-3 text-cyan-300 font-semibold">${formatEUR(d.accruedInMonth)}</td>
+                    <td class="p-3 text-slate-300">
+                        ${d.isLastDay ? `<span class="bg-brand-500/20 text-brand-300 px-2 py-0.5 rounded text-[10px] border border-brand-500/40">${d.event}</span>` : d.event}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+
+            // Sample data for chart (Monthly data points for clarity, or Daily if short)
+            const isLongTerm = simulationData.dailyLogs.length > 180;
+            const chartLogs = isLongTerm ? simulationData.monthlyLogs : simulationData.dailyLogs;
+
+            const labels = isLongTerm 
+                ? simulationData.monthlyLogs.map(m => m.monthLabel)
+                : simulationData.dailyLogs.map(d => d.formattedDate);
+
+            const balanceData = isLongTerm 
+                ? simulationData.monthlyLogs.map(m => m.endBalance)
+                : simulationData.dailyLogs.map(d => d.balance);
+
+            const accruedData = isLongTerm
+                ? simulationData.monthlyLogs.map(m => m.netInterest)
+                : simulationData.dailyLogs.map(d => d.accruedInMonth);
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Create gradient fill
+            const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(34, 197, 94, 0.35)');
+            gradient.addColorStop(1, 'rgba(34, 197, 94, 0.0)');
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Saldo Total en Cuenta (€)',
+                            data: balanceData,
+                            borderColor: '#22c55e',
+                            borderWidth: 2.5,
+                            backgroundColor: gradient,
+                            fill: true,
+                            tension: 0.2,
+                            pointRadius: isLongTerm ? 2 : 0,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: isLongTerm ? 'Interés Neto Abonado ese Mes (€)' : 'Acumulado Mes Pendiente (€)',
+                            data: accruedData,
+                            borderColor: '#38bdf8',
+                            borderWidth: 1.5,
+                            borderDash: [4, 4],
+                            fill: false,
+                            tension: 0.1,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#94a3b8',
+                                font: { family: 'Inter', size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: ${formatEUR(context.parsed.y)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { 
+                                color: '#64748b', 
+                                font: { size: 10 },
+                                maxTicksLimit: 12
+                            }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { 
+                                color: '#64748b', 
+                                font: { size: 10 },
+                                callback: function(value) { return value.toLocaleString('es-ES') + ' €'; }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Playback simulation animation
+        function togglePlayback() {
+            if (isPlaying) {
+                stopPlayback();
+            } else {
+                startPlayback();
+            }
+        }
+
+        function startPlayback() {
+            isPlaying = true;
+            playIcon.className = "fa-solid fa-pause text-xs";
+            playBtnText.textContent = "Pausar Simulación";
+
+            if (currentDayIndex >= simulationData.dailyLogs.length - 1) {
+                currentDayIndex = 0;
+            }
+
+            animationInterval = setInterval(() => {
+                if (currentDayIndex < simulationData.dailyLogs.length) {
+                    updateTickerView(currentDayIndex);
+                    currentDayIndex++;
+                } else {
+                    stopPlayback();
+                }
+            }, 60); // Speed: 60ms per simulated day
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            clearInterval(animationInterval);
+            playIcon.className = "fa-solid fa-play text-xs";
+            playBtnText.textContent = "Simulación en Tiempo Real";
+        }
+
+        function resetSimulation() {
+            stopPlayback();
+            currentDayIndex = 0;
+            calculateFullSimulation();
+        }
+
+        // Event Listeners for inputs
+        function syncLabelsAndRecalculate() {
+            valInitialBalance.textContent = formatEUR(parseFloat(inputInitialBalance.value) || 0);
+            valApr.textContent = `${parseFloat(inputApr.value || 0).toFixed(2)} %`;
+            valContribution.textContent = formatEUR(parseFloat(inputContribution.value) || 0);
+            
+            const mVal = parseInt(inputDuration.value);
+            const years = (mVal / 12).toFixed(1);
+            valDuration.textContent = `${mVal} Meses (${years.replace('.0', '')} año${mVal >= 12 ? 's' : ''})`;
+
+            calculateFullSimulation();
+        }
+
+        [inputInitialBalance, inputApr, inputContribution, inputStartMonth, inputStartYear, inputDuration, inputTaxToggle].forEach(input => {
+            input.addEventListener('input', syncLabelsAndRecalculate);
+            input.addEventListener('change', syncLabelsAndRecalculate);
+        });
+
+        btnPlayPause.addEventListener('click', togglePlayback);
+        btnReset.addEventListener('click', resetSimulation);
+
+        // Tab Switching Logic
+        tabChart.addEventListener('click', () => {
+            setActiveTab(tabChart, viewChart);
+        });
+        tabMonthlyTable.addEventListener('click', () => {
+            setActiveTab(tabMonthlyTable, viewMonthlyTable);
+        });
+        tabDailyTable.addEventListener('click', () => {
+            setActiveTab(tabDailyTable, viewDailyTable);
+        });
+
+        function setActiveTab(activeBtn, activeView) {
+            [tabChart, tabMonthlyTable, tabDailyTable].forEach(btn => {
+                btn.className = "px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition";
+            });
+            [viewChart, viewMonthlyTable, viewDailyTable].forEach(v => v.classList.add('hidden'));
+
+            activeBtn.className = "px-3 py-1.5 rounded-lg bg-brand-600 text-white shadow transition";
+            activeView.classList.remove('hidden');
+        }
+
+        // Initial Load Calculation
+        window.onload = function() {
+            syncLabelsAndRecalculate();
+        };
+    </script>
+</body>
+</html>
